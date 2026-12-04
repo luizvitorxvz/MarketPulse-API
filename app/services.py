@@ -19,6 +19,7 @@ from typing import Dict, List, Optional
 
 from app import database
 from app.database import ItemPedidoModel, PedidoModel, ProdutoModel
+from app.seguranca import Credencial
 from app.schemas import (
     AjusteEstoqueDTO,
     AjusteEstoqueResponseDTO,
@@ -52,6 +53,23 @@ class RecursoNaoEncontrado(ErroDominio):
 
 class RegraNegocioViolada(ErroDominio):
     """A operação fere uma regra do domínio (main.py responde 400)."""
+
+
+class NaoAutenticado(ErroDominio):
+    """Credencial ausente ou inválida (main.py responde 401)."""
+
+    codigo_erro = "NAO_AUTENTICADO"
+
+    def __init__(self):
+        super().__init__(
+            "Acesso negado: cabeçalho 'X-API-Key' ausente ou inválido."
+        )
+
+
+class AcessoNegado(ErroDominio):
+    """Credencial válida, mas sem permissão para a operação (main.py responde 403)."""
+
+    codigo_erro = "ACESSO_NEGADO"
 
 
 class ProdutoNaoEncontrado(RecursoNaoEncontrado):
@@ -148,6 +166,25 @@ def _consolidar_itens(payload: CriarPedidoDTO) -> Dict[str, int]:
     return quantidades
 
 
+def _pode_ver(solicitante: Optional[Credencial], dono: str) -> bool:
+    """Autorização por objeto: lojista vê tudo; cliente só o que é dele.
+
+    solicitante None = chamada interna do próprio sistema (ex.: testes de serviço),
+    nunca uma requisição HTTP: as rotas protegidas sempre passam a credencial.
+    """
+    if solicitante is None or solicitante.is_lojista:
+        return True
+    return solicitante.cliente_id == dono
+
+
+def _exigir_dono(solicitante: Optional[Credencial], cliente_id: str) -> None:
+    """Um cliente não pode fechar pedido em nome de outro cliente."""
+    if not _pode_ver(solicitante, cliente_id):
+        raise AcessoNegado(
+            f"A credencial informada não pode criar pedidos para o cliente '{cliente_id}'."
+        )
+
+
 # ---------------------------------------------------------------------------
 # Casos de uso
 # ---------------------------------------------------------------------------
@@ -164,7 +201,7 @@ def listar_catalogo(categoria: Optional[str] = None) -> List[ProdutoDTO]:
     return [_produto_para_dto(p) for p in database.listar_produtos(filtro or None)]
 
 
-def fechar_pedido(payload: CriarPedidoDTO) -> PedidoDTO:
+def fechar_pedido(payload: CriarPedidoDTO, solicitante: Optional[Credencial] = None) -> PedidoDTO:
     """
     Fecha um pedido de compra de forma atômica.
 
@@ -177,6 +214,7 @@ def fechar_pedido(payload: CriarPedidoDTO) -> PedidoDTO:
     Se qualquer validação falhar, nenhum estoque é alterado. O lock garante
     que duas requisições simultâneas não vendam a mesma unidade.
     """
+    _exigir_dono(solicitante, payload.cliente_id)
     quantidades = _consolidar_itens(payload)
 
     with database.lock_estoque:
@@ -224,22 +262,35 @@ def fechar_pedido(payload: CriarPedidoDTO) -> PedidoDTO:
     return _pedido_para_dto(pedido)
 
 
-def obter_pedido(id_pedido: str) -> PedidoDTO:
-    """Retorna o resumo de um pedido ou lança PedidoNaoEncontrado (404)."""
+def obter_pedido(id_pedido: str, solicitante: Optional[Credencial] = None) -> PedidoDTO:
+    """
+    Retorna o resumo de um pedido ou lança PedidoNaoEncontrado (404).
+
+    Mitigação de BOLA (OWASP API1): um CLIENTE só enxerga os próprios pedidos.
+    O pedido de outro cliente recebe a MESMA resposta de um pedido inexistente
+    (404), para que ninguém descubra quais IDs existem testando PED-2026-001,
+    PED-2026-002... (os IDs são sequenciais e fáceis de adivinhar).
+    """
     pedido = database.buscar_pedido(id_pedido)
-    if pedido is None:
+    if pedido is None or not _pode_ver(solicitante, pedido.cliente_id):
         raise PedidoNaoEncontrado(id_pedido)
     return _pedido_para_dto(pedido)
 
 
-def ajustar_estoque(id_produto: str, payload: AjusteEstoqueDTO) -> AjusteEstoqueResponseDTO:
+def ajustar_estoque(
+    id_produto: str, payload: AjusteEstoqueDTO, solicitante: Optional[Credencial] = None
+) -> AjusteEstoqueResponseDTO:
     """
     Aplica um ajuste ao estoque de um produto.
 
     - Positivo: entrada/reposição.  Negativo: baixa manual.  Zero: aceito, sem alteração.
     - Lança ProdutoNaoEncontrado (404) se o produto não existir.
     - Lança EstoqueNegativo (400) se o saldo final ficar abaixo de zero.
+    - Lança AcessoNegado (403) se quem pede não for o LOJISTA.
     """
+    if solicitante is not None and not solicitante.is_lojista:
+        raise AcessoNegado("Somente o lojista pode ajustar o estoque.")
+
     with database.lock_estoque:
         produto = _obter_produto_ou_falhar(id_produto)
         ajuste = payload.quantidade_adicional

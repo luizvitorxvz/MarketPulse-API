@@ -159,3 +159,15 @@ class ErroPadronizadoDTO(BaseModel):
         ..., examples=["O produto 'PROD-999' não existe no catálogo."]
     )
     timestamp: str = Field(..., examples=["2026-11-05T14:30:00Z"])
+
+
+# ---------------------------------------------------------------------------
+# DTO do healthcheck (Marco 2)
+# ---------------------------------------------------------------------------
+
+class HealthDTO(BaseModel):
+    """Resposta da rota pública de verificação de saúde do serviço."""
+
+    status: str = Field(..., examples=["ONLINE"])
+    servico: str = Field(..., examples=["MarketPulse API"])
+    versao: str = Field(..., examples=["2.0.0"])

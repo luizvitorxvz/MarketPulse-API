@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "MarketPulse-API-Collection",
-    "description": "Bateria de testes da MarketPulse API (Domínio 3 — Varejo & E-commerce). Execute com o Collection Runner, na ordem, com a API recém-iniciada.",
+    "description": "Bateria de testes da MarketPulse API (Domínio 3 — Varejo & E-commerce), Marcos 1 e 2. ANTES DE RODAR: em Variables, troque baseUrl pela URL do Render e preencha apiKey (lojista), apiKeyCliente42 e apiKeyCliente99 com os valores cadastrados no Render. Não salve chaves reais no GitHub. Execute com o Collection Runner, na ordem, com a API recém-iniciada.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -24,7 +24,10 @@
                 "produtos"
               ]
             },
-            "description": ""
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
             {
@@ -61,7 +64,10 @@
                 }
               ]
             },
-            "description": ""
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
             {
@@ -98,7 +104,10 @@
                 }
               ]
             },
-            "description": ""
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
             {
@@ -637,6 +646,526 @@
           ]
         }
       ]
+    },
+    {
+      "name": "5. Segurança (Marco 2) — Auth, BOLA e CORS",
+      "item": [
+        {
+          "name": "Healthcheck público (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "health"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Serviço ONLINE\", () => pm.expect(pm.response.json().status).to.eql(\"ONLINE\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sem chave → 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pedidos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pedidos"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cliente_id\": \"CLI-0042\",\n  \"itens\": [\n    {\n      \"produto_id\": \"PROD-101\",\n      \"quantidade\": 1\n    }\n  ],\n  \"forma_pagamento\": \"PIX\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Erro padronizado: NAO_AUTENTICADO\", () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.codigo_erro).to.eql(\"NAO_AUTENTICADO\");",
+                  "  pm.expect(j).to.have.all.keys(\"codigo_erro\",\"mensagem\",\"timestamp\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chave inválida → 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pedidos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pedidos"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cliente_id\": \"CLI-0042\",\n  \"itens\": [\n    {\n      \"produto_id\": \"PROD-101\",\n      \"quantidade\": 1\n    }\n  ],\n  \"forma_pagamento\": \"PIX\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "X-API-Key",
+                  "type": "string"
+                },
+                {
+                  "key": "value",
+                  "value": "{{chaveInvalida}}",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "header",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Erro padronizado: NAO_AUTENTICADO\", () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.codigo_erro).to.eql(\"NAO_AUTENTICADO\");",
+                  "  pm.expect(j).to.have.all.keys(\"codigo_erro\",\"mensagem\",\"timestamp\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preflight CORS (OPTIONS)",
+          "request": {
+            "method": "OPTIONS",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "http://localhost:3000"
+              },
+              {
+                "key": "Access-Control-Request-Method",
+                "value": "POST"
+              },
+              {
+                "key": "Access-Control-Request-Headers",
+                "value": "Content-Type, X-API-Key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pedidos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pedidos"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200 ou 204\", () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));",
+                  "pm.test(\"Access-Control-Allow-Origin presente\", () => pm.response.to.have.header(\"Access-Control-Allow-Origin\"));",
+                  "pm.test(\"Libera o cabeçalho X-API-Key\", () => pm.expect(pm.response.headers.get(\"Access-Control-Allow-Headers\").toLowerCase()).to.include(\"x-api-key\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cliente 42 cria o próprio pedido (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pedidos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pedidos"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cliente_id\": \"CLI-0042\",\n  \"itens\": [\n    {\n      \"produto_id\": \"PROD-301\",\n      \"quantidade\": 1\n    }\n  ],\n  \"forma_pagamento\": \"CARTAO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "X-API-Key",
+                  "type": "string"
+                },
+                {
+                  "key": "value",
+                  "value": "{{apiKeyCliente42}}",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "header",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"idPedidoCliente42\", pm.response.json().id_pedido);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cliente 42 vê o próprio pedido (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pedidos/{{idPedidoCliente42}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pedidos",
+                "{{idPedidoCliente42}}"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "X-API-Key",
+                  "type": "string"
+                },
+                {
+                  "key": "value",
+                  "value": "{{apiKeyCliente42}}",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "header",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BOLA: cliente 99 tenta ver pedido do 42 → 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pedidos/{{idPedidoCliente42}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pedidos",
+                "{{idPedidoCliente42}}"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "X-API-Key",
+                  "type": "string"
+                },
+                {
+                  "key": "value",
+                  "value": "{{apiKeyCliente99}}",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "header",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Erro padronizado: PEDIDO_NAO_ENCONTRADO\", () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.codigo_erro).to.eql(\"PEDIDO_NAO_ENCONTRADO\");",
+                  "  pm.expect(j).to.have.all.keys(\"codigo_erro\",\"mensagem\",\"timestamp\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BOLA: cliente 42 cria pedido em nome do 99 → 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pedidos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pedidos"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cliente_id\": \"CLI-0099\",\n  \"itens\": [\n    {\n      \"produto_id\": \"PROD-101\",\n      \"quantidade\": 1\n    }\n  ],\n  \"forma_pagamento\": \"PIX\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "X-API-Key",
+                  "type": "string"
+                },
+                {
+                  "key": "value",
+                  "value": "{{apiKeyCliente42}}",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "header",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Erro padronizado: ACESSO_NEGADO\", () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.codigo_erro).to.eql(\"ACESSO_NEGADO\");",
+                  "  pm.expect(j).to.have.all.keys(\"codigo_erro\",\"mensagem\",\"timestamp\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cliente tenta ajustar estoque → 403",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/produtos/PROD-101/estoque",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "produtos",
+                "PROD-101",
+                "estoque"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantidade_adicional\": 100\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "X-API-Key",
+                  "type": "string"
+                },
+                {
+                  "key": "value",
+                  "value": "{{apiKeyCliente42}}",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "header",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Erro padronizado: ACESSO_NEGADO\", () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.codigo_erro).to.eql(\"ACESSO_NEGADO\");",
+                  "  pm.expect(j).to.have.all.keys(\"codigo_erro\",\"mensagem\",\"timestamp\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "variable": [
@@ -645,8 +1174,48 @@
       "value": "http://localhost:8000"
     },
     {
+      "key": "apiKey",
+      "value": "COLE_A_CHAVE_DO_LOJISTA"
+    },
+    {
+      "key": "apiKeyCliente42",
+      "value": "COLE_A_CHAVE_DO_CLIENTE_42"
+    },
+    {
+      "key": "apiKeyCliente99",
+      "value": "COLE_A_CHAVE_DO_CLIENTE_99"
+    },
+    {
+      "key": "chaveInvalida",
+      "value": "chave-que-nao-existe"
+    },
+    {
       "key": "idPedido",
       "value": ""
+    },
+    {
+      "key": "idPedidoCliente42",
+      "value": ""
     }
-  ]
+  ],
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      {
+        "key": "key",
+        "value": "X-API-Key",
+        "type": "string"
+      },
+      {
+        "key": "value",
+        "value": "{{apiKey}}",
+        "type": "string"
+      },
+      {
+        "key": "in",
+        "value": "header",
+        "type": "string"
+      }
+    ]
+  }
 }

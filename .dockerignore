@@ -1,0 +1,30 @@
+# Ambientes virtuais
+env/
+venv/
+.venv/
+
+# Caches e bytecode do Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+.pytest_cache/
+
+# Segredos locais (NUNCA entram na imagem)
+.env
+.env.*
+!.env.example
+
+# Git e arquivos de editor
+.git/
+.gitignore
+.dockerignore
+.vscode/
+.idea/
+
+# Itens que não fazem parte da aplicação em execução
+tests/
+*.postman_collection.json
+README.md
+*.log
